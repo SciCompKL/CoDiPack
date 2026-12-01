@@ -1,0 +1,12 @@
+RealReverseIndex:
+Running: testBasic
+x is only used rhs id: 1
+y and z are unused rhs ids: 1
+y is only used lhs id: 1
+x and z are unused lhs ids: 1
+RealReversePrimalIndex:
+Running: testBasic
+x is only used rhs id: 1
+y and z are unused rhs ids: 1
+y is only used lhs id: 1
+x and z are unused lhs ids: 1
