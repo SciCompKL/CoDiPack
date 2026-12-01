@@ -59,10 +59,10 @@ namespace codi {
    * @tparam T_Tape  Tape tape on which the optimization is applied.
    */
   template<typename T_Tape>
-  struct WriteConnectivityData : public ApplyIdentifierModification<T_Tape, WriteConnectivityData<T_Tape>> {
+  struct WriteConnectivityData : public InputOutputHandleCallbackBase<T_Tape, WriteConnectivityData<T_Tape>> {
       using Tape = CODI_DD(T_Tape, CODI_DEFAULT_TAPE);  ///< See WriteConnectivityData.
 
-      using Base = ApplyIdentifierModification<T_Tape, WriteConnectivityData<T_Tape>>;  ///< Base class abbreviation.
+      using Base = InputOutputHandleCallbackBase<T_Tape, WriteConnectivityData<T_Tape>>;  ///< Base class abbreviation.
 
       using Real = typename Tape::Real;              ///< See FullTapeInterface.
       using Identifier = typename Tape::Identifier;  ///< See FullTapeInterface.

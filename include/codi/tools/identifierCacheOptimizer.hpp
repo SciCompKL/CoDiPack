@@ -42,157 +42,10 @@
 #include "../misc/macros.hpp"
 #include "../tapes/interfaces/fullTapeInterface.hpp"
 #include "../tapes/statementEvaluators/statementEvaluatorInterface.hpp"
+#include "inputOutputHandleCallbackBase.hpp"
 
 /** \copydoc codi::Namespace */
 namespace codi {
-
-  /**
-   * @brief Helper class for iterating or changing the identifiers of a tape.
-   *
-   * This class implements the CallbacksInterface and can be used in a custom tape evaluation.
-   *
-   * Implementations may overwrite these methods:
-   *  - applyToInput
-   *  - applyPostInputLogic
-   *  - applyToOutput
-   *  - applyPostOutputLogic
-   *
-   *  They are called in the same order as listed above. See the method documentation for further information.
-   *
-   *  @tparam T_Tape  Tape tape on which the modification is applied.
-   *  @tparam T_Impl  Final implementation of the modification.
-   */
-  template<typename T_Tape, typename T_Impl>
-  struct ApplyIdentifierModification : public CallbacksInterface<typename T_Tape::Real, typename T_Tape::Identifier> {
-      using Tape = CODI_DD(T_Tape, CODI_DEFAULT_TAPE);            ///< See ApplyIdentifierModification.
-      using Impl = CODI_DD(T_Impl, ApplyIdentifierModification);  ///< See ApplyIdentifierModification.
-
-      using Real = typename Tape::Real;              ///< See FullTapeInterface.
-      using Identifier = typename Tape::Identifier;  ///< See FullTapeInterface.
-      using EvalHandle = typename Tape::EvalHandle;  ///< See FullTapeInterface.
-
-    private:
-
-      Tape& tape;
-      Real* primals = nullptr;
-
-    public:
-
-      /// Constructor.
-      ApplyIdentifierModification(Tape& tape) : tape(tape) {
-        if constexpr (codi::TapeTraits::isPrimalValueTape<Tape>) {
-          primals = tape.getPrimalVector();
-        }
-      }
-
-      /// Called for each input of each statement or low level function.
-      CODI_INLINE void applyToInput(Identifier& id) {
-        CODI_UNUSED(id);
-        // Empty
-      }
-
-      /// Called for each output of each statement or low level function.
-      CODI_INLINE void applyToOutput(Identifier& id) {
-        CODI_UNUSED(id);
-        // Empty
-      }
-
-      /// Called after \c applyToInput has been called for all inputs.
-      CODI_INLINE void applyPostInputLogic() {
-        // Empty
-      }
-
-      /// Called after \c applyToOutput has been called for all outputs.
-      CODI_INLINE void applyPostOutputLogic() {
-        // Empty
-      }
-
-    private:
-
-      /// Helper function for low level function inputs.
-      static void applyToInput_func(Identifier* id, ApplyIdentifierModification* data) {
-        data->cast().applyToInput(*id);
-      }
-
-      /// Helper function for low level function outputs.
-      static void applyToOutput_func(Identifier* id, ApplyIdentifierModification* data) {
-        data->cast().applyToOutput(*id);
-      }
-
-    public:
-
-      /// Implementation of CallbacksInterface::handleStatement for Jacobian tapes.
-      ///
-      /// Calls applyToInput for all inputs, then applyPostInputLogic, afterwards applyToOutput, and finally
-      ///  applyPostOutputLogic.
-      CODI_INLINE void handleStatement(Identifier& lhsIndex, codi::Config::ArgumentSize const& size,
-                                       Real const* jacobians, Identifier* rhsIdentifiers) {
-        CODI_UNUSED(jacobians);
-
-        Impl& impl = cast();
-
-        for (codi::Config::ArgumentSize i = 0; i < size; i += 1) {
-          impl.applyToInput(rhsIdentifiers[i]);
-        }
-        impl.applyPostInputLogic();
-
-        impl.applyToOutput(lhsIndex);
-        impl.applyPostOutputLogic();
-      }
-
-      /// Implementation of CallbacksInterface::handleStatement for primal value tapes.
-      ///
-      /// Calls applyToInput for all inputs, then applyPostInputLogic, afterwards applyToOutput, and finally
-      ///  applyPostOutputLogic.
-      CODI_INLINE void handleStatement(EvalHandle const& evalHandle, codi::Config::ArgumentSize const& nPassiveValues,
-                                       size_t& linearAdjointPosition, char* stmtData) {
-        using StatementEvaluator = typename Tape::StatementEvaluator;
-
-        Impl& impl = cast();
-
-        codi::WriteInfo writeInfo;
-        StatementEvaluator::template call<codi::StatementCall::WriteInformation, Tape>(evalHandle, writeInfo, primals,
-                                                                                       nPassiveValues, stmtData);
-
-        StatementEvaluator::template call<codi::StatementCall::IterateInputs, Tape>(
-            evalHandle, linearAdjointPosition, reinterpret_cast<void (*)(Identifier*, void*)>(applyToInput_func), this,
-            nPassiveValues, stmtData);
-        impl.applyPostInputLogic();
-
-        StatementEvaluator::template call<codi::StatementCall::IterateOutputs, Tape>(
-            evalHandle, linearAdjointPosition, reinterpret_cast<void (*)(Identifier*, void*)>(applyToOutput_func), this,
-            nPassiveValues, stmtData);
-        impl.applyPostOutputLogic();
-
-        if (Tape::LinearIndexHandling) {
-          linearAdjointPosition += writeInfo.numberOfOutputArguments;
-        }
-      }
-
-      /// Implementation of CallbacksInterface::handleLowLevelFunction.
-      ///
-      /// Calls applyToInput for all inputs, then applyPostInputLogic, afterwards applyToOutput for all outputs, and
-      /// finally applyPostOutputLogic.
-      CODI_INLINE void handleLowLevelFunction(codi::LowLevelFunctionEntry<Tape, Real, Identifier> const& func,
-                                              codi::ByteDataView& llfData) {
-        Impl& impl = cast();
-
-        func.template call<codi::LowLevelFunctionEntryCallKind::IterateInputs>(
-            &tape, llfData, reinterpret_cast<void (*)(Identifier*, void*)>(applyToInput_func), this);
-        impl.applyPostInputLogic();
-
-        llfData.reset();
-        func.template call<codi::LowLevelFunctionEntryCallKind::IterateOutputs>(
-            &tape, llfData, reinterpret_cast<void (*)(Identifier*, void*)>(applyToOutput_func), this);
-        impl.applyPostOutputLogic();
-      }
-
-    private:
-
-      CODI_INLINE Impl& cast() {
-        return static_cast<Impl&>(*this);
-      }
-  };
 
   /// Helper for generating new identifiers.
   ///
@@ -508,8 +361,8 @@ namespace codi {
        * Translates the current identifiers to new ones via a translate map. Each identifier on the left hand side
        * is assigned a new identifier based on its lifetime.
        */
-      struct HandleTranslate : public ApplyIdentifierModification<Tape, HandleTranslate> {
-          using Base = ApplyIdentifierModification<Tape, HandleTranslate>;  ///< Base class abbreviation.
+      struct HandleTranslate : public InputOutputHandleCallbackBase<Tape, HandleTranslate> {
+          using Base = InputOutputHandleCallbackBase<Tape, HandleTranslate>;  ///< Base class abbreviation.
 
           IdentifierCacheOptimizerHotCold* parent;  ///< Access general information.
           Lifetime curStmtId = 0;                   ///< Keep track of the current statement.
@@ -612,8 +465,8 @@ namespace codi {
        * The lifetimes of an identifier is determined by the statement number when it is created and by the statement
        * number of the last use.
        */
-      struct HandleHotColdAnalysis : public ApplyIdentifierModification<Tape, HandleHotColdAnalysis> {
-          using Base = ApplyIdentifierModification<Tape, HandleHotColdAnalysis>;  ///< Abbreviation for the base.
+      struct HandleHotColdAnalysis : public InputOutputHandleCallbackBase<Tape, HandleHotColdAnalysis> {
+          using Base = InputOutputHandleCallbackBase<Tape, HandleHotColdAnalysis>;  ///< Abbreviation for the base.
 
           IdentifierCacheOptimizerHotCold* parent;  ///< Set lifetimes of identifiers.
 
@@ -706,8 +559,8 @@ namespace codi {
       /**
        * @brief Shift the cold identifiers down to remove the gap between hot and cold identifiers.
        */
-      struct HandleShift : public ApplyIdentifierModification<Tape, HandleShift> {
-          using Base = ApplyIdentifierModification<Tape, HandleShift>;  ///< Abbreviation for the base.
+      struct HandleShift : public InputOutputHandleCallbackBase<Tape, HandleShift> {
+          using Base = InputOutputHandleCallbackBase<Tape, HandleShift>;  ///< Abbreviation for the base.
 
           IdentifierCacheOptimizerHotCold* parent;  ///< Access to hot identifier generator.
           Identifier coldShift;                     ///< How much cold identifiers are shifted.
