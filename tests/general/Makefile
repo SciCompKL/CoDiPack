@@ -65,6 +65,9 @@ ifeq ($(WARNINGS_AS_ERRORS), no)
   FLAGS := $(FLAGS) # add nothing
 else
   FLAGS := $(FLAGS) -Werror
+  ifeq ($(CXX), g++)
+    FLAGS := $(FLAGS) -Wno-deprecated-openmp
+  endif
 endif
 
 ifeq ($(SHOW_EVENTS), yes)
