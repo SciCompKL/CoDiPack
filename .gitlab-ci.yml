@@ -1,5 +1,5 @@
 default:
-  image: fedora:41
+  image: fedora:45
   timeout: 2h
   tags:
     - docker
