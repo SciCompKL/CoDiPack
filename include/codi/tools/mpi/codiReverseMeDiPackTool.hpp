@@ -55,6 +55,7 @@ namespace codi {
 #ifndef DOXYGEN_DISABLE
 
   #define MEDI_1_4_OR_GREATER MEDI_MAJOR_VERSION > 1 || (MEDI_MAJOR_VERSION == 1 && MEDI_MINOR_VERSION >= 4)
+  #define MEDI_1_5_OR_GREATER MEDI_MAJOR_VERSION > 1 || (MEDI_MAJOR_VERSION == 1 && MEDI_MINOR_VERSION >= 5)
 
   template<typename T_Type>
   struct CoDiMeDiAdjointInterfaceWrapper : public medi::AdjointInterface {
@@ -80,13 +81,20 @@ namespace codi {
         return vecSize;
       }
 
+#if MEDI_1_5_OR_GREATER
+      CODI_INLINE_NO_FA void getAdjoints(void const* i, void* a, int elements, bool clear) const {
+#else
       CODI_INLINE_NO_FA void getAdjoints(void const* i, void* a, int elements) const {
+        bool clear = true;
+#endif
         Real* adjoints = (Real*)a;
         Identifier* indices = (Identifier*)i;
 
         for (int pos = 0; pos < elements; ++pos) {
           codiInterface->getAdjointVec(indices[pos], &adjoints[pos * vecSize]);
-          codiInterface->resetAdjointVec(indices[pos]);
+          if(clear) {
+            codiInterface->resetAdjointVec(indices[pos]);
+          }
         }
       }
 
