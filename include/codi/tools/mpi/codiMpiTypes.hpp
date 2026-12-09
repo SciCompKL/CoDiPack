@@ -66,6 +66,7 @@ namespace codi {
       using Type = CODI_DD(T_Type, CODI_DEFAULT_LHS_EXPRESSION);
       using Tool = CODI_DD(T_Tool, medi::ADToolInterface);  ///< See CoDiMpiTypes.
 
+      using Real = typename Type::Real;            ///< Underlying floating point type.
       using MPIType = medi::MpiTypeDefault<Tool>;  ///< MeDiPack default implementation.
 
     private:
@@ -84,9 +85,9 @@ namespace codi {
 
       /// Constructor
       CoDiMpiTypes()
-          : codiMpiType(createByteType(sizeof(Type))),
+          : codiMpiType(createMpiType<Type>()),
             modifiedMpiType(codiMpiType),
-            primalMpiType(createByteType(sizeof(typename Type::Real))),
+            primalMpiType(createMpiType<Real>()),
             adjointMpiType(primalMpiType),
             adTool(primalMpiType, adjointMpiType),
             MPI_TYPE(nullptr),
@@ -105,17 +106,28 @@ namespace codi {
         }
 
         MPI_Type_free(&codiMpiType);
-        MPI_Type_free(&primalMpiType);
+
+        if(!std::is_same_v<Real, double> && !std::is_same_v<Real, float>) {
+          MPI_Type_free(&primalMpiType);
+        }
       }
 
     private:
 
-      static MPI_Datatype createByteType(size_t size) {
-        MPI_Datatype type;
-        MPI_Type_contiguous(size, MPI_BYTE, &type);
-        MPI_Type_commit(&type);
+      template<typename T>
+      static MPI_Datatype createMpiType() {
 
-        return type;
+        if(std::is_same_v<T, double>) {
+          return MPI_DOUBLE;
+        } else if (std::is_same_v<T, float>) {
+          return MPI_FLOAT;
+        } else {
+          MPI_Datatype type;
+          MPI_Type_contiguous(sizeof(T), MPI_BYTE, &type);
+          MPI_Type_commit(&type);
+
+          return type;
+        }
       }
   };
 }
